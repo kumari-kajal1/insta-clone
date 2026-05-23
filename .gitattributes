@@ -1,0 +1,35 @@
+# Auto detect text files and normalize line endings to LF
+* text=auto
+
+# Angular
+*.ts text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.scss text eol=lf
+
+# Images
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.mov binary
+*.mp4 binary
+
+# Archives
+*.7z binary
+*.gz binary
+*.zip binary
+*.rar binary
+*.tar binary
+
+# Node
+node_modules/ export-ignore
+.npm export-ignore
+npm-debug.log export-ignore
+
+# Git
+.gitignore export-ignore
+.gitattributes export-ignore

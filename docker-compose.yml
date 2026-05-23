@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: instaclone_db
+    environment:
+      POSTGRES_DB: instaclone_dev
+      POSTGRES_USER: instaclone_user
+      POSTGRES_PASSWORD: instaclone_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U instaclone_user -d instaclone_dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - instaclone-network
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: instaclone_backend
+    environment:
+      DATABASE_URL: postgresql://instaclone_user:instaclone_password@postgres:5432/instaclone_dev
+      NODE_ENV: development
+      JWT_SECRET: dev_secret_key_change_in_production
+      JWT_REFRESH_SECRET: dev_refresh_secret_change_in_production
+      API_HOST: http://localhost:3000
+      FRONTEND_URL: http://localhost:4200
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend/src:/app/src
+      - ./backend/prisma:/app/prisma
+    networks:
+      - instaclone-network
+    restart: unless-stopped
+
+  # Frontend UI
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: instaclone_frontend
+    environment:
+      API_HOST: http://localhost:3000
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - instaclone-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  instaclone-network:
+    driver: bridge

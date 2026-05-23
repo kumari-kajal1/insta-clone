@@ -1,0 +1,229 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// USERS & AUTHENTICATION
+// ============================================
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique @db.VarChar(255)
+  username          String    @unique @db.VarChar(100)
+  password          String    @db.VarChar(255) // bcrypt hash
+  firstName         String?   @db.VarChar(100)
+  lastName          String?   @db.VarChar(100)
+  bio               String?   @db.Text
+  profilePictureUrl String?   @db.VarChar(500)
+  isPrivate         Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  posts             Post[]
+  comments          Comment[]
+  likes             Like[]
+  followers         Follow[]  @relation("followers")
+  following         Follow[]  @relation("following")
+  initiatedRooms    MessageRoom[] @relation("user1")
+  recipientRooms    MessageRoom[] @relation("user2")
+  sentMessages      Message[]
+
+  @@index([email])
+  @@index([username])
+  @@index([createdAt])
+}
+
+// ============================================
+// CONTENT: POSTS, COMMENTS, ENGAGEMENTS
+// ============================================
+
+model Post {
+  id          String    @id @default(cuid())
+  authorId    String
+  caption     String?   @db.Text
+  imageUrl    String?   @db.VarChar(500)
+  videoUrl    String?   @db.VarChar(500)
+  location    String?   @db.VarChar(255)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments    Comment[]
+  likes       Like[]
+  hashtags    PostHashtag[]
+
+  @@index([authorId])
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)]) // Optimized for timeline feed queries
+}
+
+model Comment {
+  id                String    @id @default(cuid())
+  postId            String
+  authorId          String
+  content           String    @db.Text
+  parentCommentId   String?   // For nested replies
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  post              Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author            User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parentComment     Comment?  @relation("CommentReplies", fields: [parentCommentId], references: [id], onDelete: Cascade)
+  replies           Comment[] @relation("CommentReplies")
+
+  @@index([postId])
+  @@index([authorId])
+  @@index([parentCommentId])
+  @@index([postId, createdAt(sort: Desc)])
+}
+
+model Like {
+  id        String    @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime  @default(now())
+
+  // Relations
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  // Ensure a user can only like a post once
+  @@unique([userId, postId])
+  @@index([postId]) // For counting likes on a post
+  @@index([userId])
+}
+
+// ============================================
+// HASHTAGS & TAGGING
+// ============================================
+
+model Hashtag {
+  id        String    @id @default(cuid())
+  tag       String    @unique @db.VarChar(100)
+  createdAt DateTime  @default(now())
+
+  // Relations
+  posts     PostHashtag[]
+
+  @@index([tag])
+}
+
+model PostHashtag {
+  postId    String
+  hashtagId String
+  createdAt DateTime  @default(now())
+
+  // Relations
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  hashtag   Hashtag   @relation(fields: [hashtagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, hashtagId])
+  @@index([postId])
+  @@index([hashtagId])
+}
+
+// ============================================
+// SOCIAL GRAPH: FOLLOWS
+// ============================================
+
+model Follow {
+  id          String    @id @default(cuid())
+  followerId  String    // User who is following
+  followingId String    // User being followed
+  createdAt   DateTime  @default(now())
+
+  // Relations
+  follower    User      @relation("followers", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User      @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  // Prevent duplicate follows and self-follows
+  @@unique([followerId, followingId])
+  @@check("\"followerId\" != \"followingId\"")
+  @@index([followerId])
+  @@index([followingId])
+}
+
+// ============================================
+// DIRECT MESSAGING
+// ============================================
+
+model MessageRoom {
+  id        String    @id @default(cuid())
+  user1Id   String    // Always store with smaller ID first for consistency
+  user2Id   String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  // Relations
+  user1     User      @relation("user1", fields: [user1Id], references: [id], onDelete: Cascade)
+  user2     User      @relation("user2", fields: [user2Id], references: [id], onDelete: Cascade)
+  messages  Message[]
+
+  // Ensure 1-to-1 uniqueness and prevent self-messaging
+  @@unique([user1Id, user2Id])
+  @@check("\"user1Id\" < \"user2Id\"")
+  @@index([user1Id])
+  @@index([user2Id])
+}
+
+model Message {
+  id        String    @id @default(cuid())
+  roomId    String
+  senderId  String
+  content   String    @db.Text
+  isRead    Boolean   @default(false)
+  createdAt DateTime  @default(now())
+
+  // Relations
+  room      MessageRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender    User      @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+  @@index([senderId])
+  @@index([isRead]) // For querying unread messages
+  @@index([roomId, createdAt(sort: Desc)]) // For loading messages in a room
+}
+
+// ============================================
+// FUTURE EXTENSIONS (OPTIONAL)
+// ============================================
+
+// Uncomment and use these when adding Stories feature
+// model Story {
+//   id        String    @id @default(cuid())
+//   authorId  String
+//   mediaUrl  String
+//   createdAt DateTime  @default(now())
+//   expiresAt DateTime
+//   
+//   author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+//   
+//   @@index([authorId])
+//   @@index([expiresAt])
+// }
+
+// Uncomment and use for Notifications system
+// model Notification {
+//   id        String    @id @default(cuid())
+//   userId    String
+//   type      String // "like", "comment", "follow"
+//   relatedId String // Post/Comment/User ID
+//   isRead    Boolean   @default(false)
+//   createdAt DateTime  @default(now())
+//   
+//   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+//   
+//   @@index([userId, isRead])
+//   @@index([createdAt])
+// }

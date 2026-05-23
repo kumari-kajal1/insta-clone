@@ -1,0 +1,53 @@
+{
+  "name": "instaclone-frontend",
+  "version": "1.0.0",
+  "description": "Instagram Clone - Frontend (Angular 17+ with Signals & RxJS)",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "build:prod": "ng build --configuration production",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "lint": "ng lint",
+    "e2e": "ng e2e"
+  },
+  "private": true,
+  "dependencies": {
+    "@angular/animations": "latest",
+    "@angular/common": "latest",
+    "@angular/compiler": "latest",
+    "@angular/core": "latest",
+    "@angular/forms": "latest",
+    "@angular/platform-browser": "latest",
+    "@angular/platform-browser-dynamic": "latest",
+    "@angular/router": "latest",
+    "@angular/cdk": "latest",
+    "rxjs": "latest",
+    "socket.io-client": "latest",
+    "tailwindcss": "latest"
+  },
+  "devDependencies": {
+    "@angular-devkit/build-angular": "latest",
+    "@angular/cli": "latest",
+    "@angular/compiler-cli": "latest",
+    "@angular-eslint/builder": "latest",
+    "@angular-eslint/eslint-plugin": "latest",
+    "@angular-eslint/eslint-plugin-template": "latest",
+    "@angular-eslint/schematics": "latest",
+    "@angular-eslint/template-parser": "latest",
+    "@types/jasmine": "latest",
+    "@types/node": "latest",
+    "jasmine-core": "latest",
+    "karma": "latest",
+    "karma-chrome-launcher": "latest",
+    "karma-coverage": "latest",
+    "karma-jasmine": "latest",
+    "karma-jasmine-html-reporter": "latest",
+    "typescript": "latest",
+    "eslint": "latest",
+    "prettier": "latest",
+    "autoprefixer": "latest",
+    "postcss": "latest"
+  }
+}
